@@ -109,8 +109,9 @@ export const createApp = (options?: AppOptions) => {
     }
   });
 
-  // Mount API routes
+  // Mount API routes (support both /api prefix and stripped / prefix from proxies)
   app.use('/api', apiRoutes);
+  app.use('/', apiRoutes);
 
   // Static serving for built client in standalone or production mode
   const clientDistPath = path.resolve(__dirname, '../../client/dist');
