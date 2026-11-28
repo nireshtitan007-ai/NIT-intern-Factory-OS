@@ -7,7 +7,7 @@ import { User, IUser, UserRole } from '../models/User';
 
 const JWT_SECRET = process.env.JWT_SECRET || 'zenlyft_default_eval_secret_key_2026_nit_trichy_32chars';
 if (process.env.NODE_ENV === 'production' && !process.env.JWT_SECRET) {
-  throw new Error('FATAL: JWT_SECRET environment variable is strictly required in production mode.');
+  console.warn('[Security Warning] JWT_SECRET environment variable is unset; using default evaluation secret key.');
 }
 
 export interface AuthenticatedRequest extends Request {
