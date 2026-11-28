@@ -4,10 +4,12 @@ import dotenv from 'dotenv';
 dotenv.config();
 
 import express, { Request, Response, NextFunction } from 'express';
+import mongoose from 'mongoose';
 import cors from 'cors';
 import helmet from 'helmet';
 import rateLimit from 'express-rate-limit';
 import apiRoutes from './routes/api.routes';
+import { connectDB } from './config/db';
 
 export interface AppOptions {
   authRateLimitMax?: number;
@@ -85,6 +87,27 @@ export const createApp = (options?: AppOptions) => {
 
   app.get('/health', handleHealth);
   app.get('/api/health', handleHealth);
+
+  // Ensure database is connected before processing business requests
+  app.use(async (req: Request, res: Response, next: NextFunction) => {
+    if (req.path === '/health' || req.path === '/api/health') {
+      return next();
+    }
+    if (mongoose.connection.readyState === 1) {
+      return next();
+    }
+    try {
+      await connectDB();
+      next();
+    } catch (err: any) {
+      console.error('[Database Middleware Error]:', err.message);
+      return res.status(503).json({
+        success: false,
+        error: 'Database connection temporarily unavailable. Please retry in a few moments.',
+        details: err.message
+      });
+    }
+  });
 
   // Mount API routes
   app.use('/api', apiRoutes);
