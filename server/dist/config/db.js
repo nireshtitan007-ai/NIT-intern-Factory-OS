@@ -9,7 +9,6 @@ const dotenv_1 = __importDefault(require("dotenv"));
 // Load .env explicitly from server directory
 dotenv_1.default.config({ path: path_1.default.resolve(__dirname, '../../.env') });
 const mongoose_1 = __importDefault(require("mongoose"));
-const mongodb_memory_server_1 = require("mongodb-memory-server");
 let replSetInstance = null;
 const DEFAULT_CLOUD_MONGODB_URI = 'mongodb+srv://NIT_project:Nash_007@niresh.uhlva1x.mongodb.net/zenlyft_erp?retryWrites=true&w=majority';
 const connectDB = async (customUri) => {
@@ -24,8 +23,9 @@ const connectDB = async (customUri) => {
         }
         else {
             try {
-                // In-memory single-node replica set enabling multi-document transactions in clean test environments
-                replSetInstance = await mongodb_memory_server_1.MongoMemoryReplSet.create({
+                // Dynamically require MongoMemoryReplSet only in dev/test so production builds don't fail when devDependencies are absent
+                const { MongoMemoryReplSet } = require('mongodb-memory-server');
+                replSetInstance = await MongoMemoryReplSet.create({
                     replSet: { count: 1 }
                 });
                 uri = replSetInstance.getUri();
@@ -37,13 +37,14 @@ const connectDB = async (customUri) => {
             }
         }
     }
+    const targetUri = uri || DEFAULT_CLOUD_MONGODB_URI;
     try {
-        await mongoose_1.default.connect(uri, {
+        await mongoose_1.default.connect(targetUri, {
             serverSelectionTimeoutMS: 10000,
             connectTimeoutMS: 10000
         });
-        console.log(`[Database] Connected successfully to MongoDB: ${uri.split('@').pop()?.split('?')[0]}`);
-        return uri;
+        console.log(`[Database] Connected successfully to MongoDB: ${targetUri.split('@').pop()?.split('?')[0]}`);
+        return targetUri;
     }
     catch (error) {
         console.error('[Database] Connection error:', error);
