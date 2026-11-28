@@ -6,7 +6,19 @@ const handleResponse = async (r: Response) => {
       window.dispatchEvent(new CustomEvent('auth:expired', { detail: 'Your session has expired. Please sign in again.' }));
     }
   }
-  return r.json();
+  const text = await r.text();
+  try {
+    const data = JSON.parse(text);
+    if (!r.ok && !data.error) {
+      data.error = `HTTP ${r.status}: ${r.statusText || 'Request failed'}`;
+    }
+    return data;
+  } catch {
+    return {
+      success: false,
+      error: text.length > 200 ? `Server returned HTTP ${r.status} (${r.statusText})` : text || `Server returned HTTP ${r.status}`
+    };
+  }
 };
 
 const getAuthHeaders = (): Record<string, string> => {
