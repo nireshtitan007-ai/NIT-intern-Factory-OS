@@ -1,13 +1,34 @@
 import dotenv from 'dotenv';
 dotenv.config();
 
+import crypto from 'crypto';
 import { Request, Response, NextFunction } from 'express';
 import jwt from 'jsonwebtoken';
 import { User, IUser, UserRole } from '../models/User';
 
-const JWT_SECRET = process.env.JWT_SECRET || 'zenlyft_default_eval_secret_key_2026_nit_trichy_32chars';
-if (process.env.NODE_ENV === 'production' && !process.env.JWT_SECRET) {
-  console.warn('[Security Warning] JWT_SECRET environment variable is unset; using default evaluation secret key.');
+let runtimeDevSecret: string | null = null;
+
+export const getJwtSecret = (): string => {
+  const secret = process.env.JWT_SECRET;
+  if (process.env.NODE_ENV === 'production') {
+    if (!secret) {
+      throw new Error('FATAL: JWT_SECRET environment variable is strictly required in production mode.');
+    }
+    if (secret.length < 32) {
+      throw new Error('FATAL: JWT_SECRET must be at least 32 characters in production mode.');
+    }
+    return secret;
+  }
+  if (secret) return secret;
+  if (!runtimeDevSecret) {
+    runtimeDevSecret = crypto.randomBytes(32).toString('hex');
+  }
+  return runtimeDevSecret;
+};
+
+// Enforce startup validation in production
+if (process.env.NODE_ENV === 'production') {
+  getJwtSecret();
 }
 
 export interface AuthenticatedRequest extends Request {
@@ -94,7 +115,7 @@ export const generateToken = (user: IUser): string => {
       role: user.role, 
       tenantId: user.tenantId 
     },
-    JWT_SECRET,
+    getJwtSecret(),
     { expiresIn: '24h' }
   );
 };
@@ -121,7 +142,7 @@ export const authenticate = async (
       return;
     }
 
-    const decoded = jwt.verify(token, JWT_SECRET) as { id: string; tenantId: string; role: string };
+    const decoded = jwt.verify(token, getJwtSecret()) as { id: string; tenantId: string; role: string };
 
     const user = await User.findById(decoded.id);
     if (!user) {

@@ -1147,7 +1147,7 @@ export const AdminControlCenterView: React.FC = () => {
             <div className="bg-cream-50 p-4 rounded-xl border border-subtle-border">
               <span className="text-[11px] font-bold text-charcoal-500 uppercase block">Cloud Database Status</span>
               <span className="text-base font-bold text-forest-700 block mt-1">CONNECTED</span>
-              <span className="text-[11px] font-mono text-charcoal-500 mt-1 block">niresh.uhlva1x.mongodb.net</span>
+              <span className="text-[11px] font-mono text-charcoal-500 mt-1 block">Enterprise Cluster</span>
             </div>
 
             <div className="bg-cream-50 p-4 rounded-xl border border-subtle-border">

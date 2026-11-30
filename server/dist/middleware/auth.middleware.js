@@ -3,14 +3,35 @@ var __importDefault = (this && this.__importDefault) || function (mod) {
     return (mod && mod.__esModule) ? mod : { "default": mod };
 };
 Object.defineProperty(exports, "__esModule", { value: true });
-exports.requireNonProduction = exports.requirePermission = exports.requireAdmin = exports.requireRoles = exports.authenticate = exports.generateToken = exports.ROLE_PERMISSIONS = void 0;
+exports.requireNonProduction = exports.requirePermission = exports.requireAdmin = exports.requireRoles = exports.authenticate = exports.generateToken = exports.ROLE_PERMISSIONS = exports.getJwtSecret = void 0;
 const dotenv_1 = __importDefault(require("dotenv"));
 dotenv_1.default.config();
+const crypto_1 = __importDefault(require("crypto"));
 const jsonwebtoken_1 = __importDefault(require("jsonwebtoken"));
 const User_1 = require("../models/User");
-const JWT_SECRET = process.env.JWT_SECRET || 'zenlyft_default_eval_secret_key_2026_nit_trichy_32chars';
-if (process.env.NODE_ENV === 'production' && !process.env.JWT_SECRET) {
-    console.warn('[Security Warning] JWT_SECRET environment variable is unset; using default evaluation secret key.');
+let runtimeDevSecret = null;
+const getJwtSecret = () => {
+    const secret = process.env.JWT_SECRET;
+    if (process.env.NODE_ENV === 'production') {
+        if (!secret) {
+            throw new Error('FATAL: JWT_SECRET environment variable is strictly required in production mode.');
+        }
+        if (secret.length < 32) {
+            throw new Error('FATAL: JWT_SECRET must be at least 32 characters in production mode.');
+        }
+        return secret;
+    }
+    if (secret)
+        return secret;
+    if (!runtimeDevSecret) {
+        runtimeDevSecret = crypto_1.default.randomBytes(32).toString('hex');
+    }
+    return runtimeDevSecret;
+};
+exports.getJwtSecret = getJwtSecret;
+// Enforce startup validation in production
+if (process.env.NODE_ENV === 'production') {
+    (0, exports.getJwtSecret)();
 }
 exports.ROLE_PERMISSIONS = {
     admin: ['*'],
@@ -88,7 +109,7 @@ const generateToken = (user) => {
         username: user.username,
         role: user.role,
         tenantId: user.tenantId
-    }, JWT_SECRET, { expiresIn: '24h' });
+    }, (0, exports.getJwtSecret)(), { expiresIn: '24h' });
 };
 exports.generateToken = generateToken;
 const authenticate = async (req, res, next) => {
@@ -108,7 +129,7 @@ const authenticate = async (req, res, next) => {
             });
             return;
         }
-        const decoded = jsonwebtoken_1.default.verify(token, JWT_SECRET);
+        const decoded = jsonwebtoken_1.default.verify(token, (0, exports.getJwtSecret)());
         const user = await User_1.User.findById(decoded.id);
         if (!user) {
             res.status(401).json({ success: false, error: 'User account not found.' });

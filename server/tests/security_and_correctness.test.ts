@@ -519,4 +519,41 @@ describe('ZenLyft Phase 1 - Security and Correctness Acceptance Test Suite', () 
       expect(blockedRes.body.error).toContain('Too many login attempts');
     });
   });
+
+  describe('10. Strict Production Secret and Database Configuration Enforcement', () => {
+    const originalEnv = { ...process.env };
+
+    afterEach(() => {
+      process.env = { ...originalEnv };
+    });
+
+    it('throws error when starting without JWT_SECRET in production mode', () => {
+      const { getJwtSecret } = require('../src/middleware/auth.middleware');
+      process.env.NODE_ENV = 'production';
+      delete process.env.JWT_SECRET;
+
+      expect(() => getJwtSecret()).toThrow('FATAL: JWT_SECRET environment variable is strictly required in production mode.');
+    });
+
+    it('throws error when JWT_SECRET has fewer than 32 characters in production mode', () => {
+      const { getJwtSecret } = require('../src/middleware/auth.middleware');
+      process.env.NODE_ENV = 'production';
+      process.env.JWT_SECRET = 'short_insecure_secret';
+
+      expect(() => getJwtSecret()).toThrow('FATAL: JWT_SECRET must be at least 32 characters in production mode.');
+    });
+
+    it('throws error when connectDB is called in production without MONGODB_URI', async () => {
+      const { connectDB, disconnectDB } = require('../src/config/db');
+      await disconnectDB();
+      process.env.NODE_ENV = 'production';
+      delete process.env.MONGODB_URI;
+
+      await expect(connectDB()).rejects.toThrow('MONGODB_URI is required in production');
+
+      // Reconnect for cleanup
+      process.env.NODE_ENV = 'test';
+      await connectDB();
+    });
+  });
 });
