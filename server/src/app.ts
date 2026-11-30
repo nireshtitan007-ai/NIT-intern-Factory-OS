@@ -25,15 +25,31 @@ export const createApp = (options?: AppOptions) => {
     crossOriginEmbedderPolicy: false
   }));
 
-  // CORS restriction
-  const allowedOrigins = process.env.ALLOWED_ORIGINS 
-    ? process.env.ALLOWED_ORIGINS.split(',').map(o => o.trim())
-    : ['http://localhost:5173', 'http://127.0.0.1:5173', 'http://localhost:3000', 'http://localhost:5055', 'http://127.0.0.1:5055', 'http://localhost:5000'];
+  // CORS restriction - strictly whitelist localhost and explicitly configured ALLOWED_ORIGINS
+  const defaultLocalhostOrigins = [
+    'http://localhost:5173',
+    'http://127.0.0.1:5173',
+    'http://localhost:3000',
+    'http://127.0.0.1:3000',
+    'http://localhost:5055',
+    'http://127.0.0.1:5055',
+    'http://localhost:5000',
+    'http://127.0.0.1:5000'
+  ];
+
+  const configuredOrigins = process.env.ALLOWED_ORIGINS 
+    ? process.env.ALLOWED_ORIGINS.split(',').map(o => o.trim()).filter(Boolean)
+    : [];
+
+  const allowedOrigins = [...defaultLocalhostOrigins, ...configuredOrigins];
 
   app.use(cors({
     origin: (origin, callback) => {
-      // Allow requests with no origin (like mobile apps, curl, postman), test environment, or Vercel domains
-      if (!origin || process.env.NODE_ENV === 'test' || process.env.VERCEL || origin.endsWith('.vercel.app') || allowedOrigins.includes(origin) || allowedOrigins.includes('*')) {
+      // Same-origin requests (no Origin header, like curl, native mobile, server-to-server) or test mode
+      if (!origin || process.env.NODE_ENV === 'test') {
+        return callback(null, true);
+      }
+      if (allowedOrigins.includes(origin) || allowedOrigins.includes('*')) {
         return callback(null, true);
       }
       return callback(new Error(`CORS policy does not allow access from origin: ${origin}`));

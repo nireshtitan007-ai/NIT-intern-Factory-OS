@@ -555,5 +555,46 @@ describe('ZenLyft Phase 1 - Security and Correctness Acceptance Test Suite', () 
       process.env.NODE_ENV = 'test';
       await connectDB();
     });
+
+    it('restricts CORS to allowed origins when Origin header is present in non-test environment', async () => {
+      process.env.NODE_ENV = 'development';
+      process.env.ALLOWED_ORIGINS = 'https://my-authorized-app.com';
+      const corsApp = createApp();
+
+      // Allowed origin succeeds
+      const resAllowed = await request(corsApp)
+        .get('/api/health')
+        .set('Origin', 'https://my-authorized-app.com');
+      expect(resAllowed.status).toBe(200);
+      expect(resAllowed.headers['access-control-allow-origin']).toBe('https://my-authorized-app.com');
+
+      // Unauthorized origin fails CORS policy
+      const resBlocked = await request(corsApp)
+        .get('/api/health')
+        .set('Origin', 'https://evil-unauthorized-hacker.com');
+      expect(resBlocked.status).toBe(500);
+    });
+
+    it('enforces ALLOW_BENCHMARK flag in production environment', async () => {
+      const { requireNonProduction } = require('../src/middleware/auth.middleware');
+      process.env.NODE_ENV = 'production';
+      delete process.env.ALLOW_BENCHMARK;
+
+      const req: any = {};
+      const res: any = {
+        status: jest.fn().mockReturnThis(),
+        json: jest.fn()
+      };
+      const next = jest.fn();
+
+      requireNonProduction(req, res, next);
+      expect(res.status).toHaveBeenCalledWith(403);
+      expect(res.json).toHaveBeenCalledWith(expect.objectContaining({ success: false }));
+
+      // When ALLOW_BENCHMARK=true is configured, next() is called
+      process.env.ALLOW_BENCHMARK = 'true';
+      requireNonProduction(req, res, next);
+      expect(next).toHaveBeenCalled();
+    });
   });
 });

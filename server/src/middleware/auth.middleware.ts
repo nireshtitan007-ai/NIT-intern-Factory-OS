@@ -260,10 +260,10 @@ export const requirePermission = (permission: string) => {
 };
 
 export const requireNonProduction = (req: AuthenticatedRequest, res: Response, next: NextFunction): void => {
-  if (process.env.NODE_ENV === 'production') {
+  if (process.env.NODE_ENV === 'production' && process.env.ALLOW_BENCHMARK !== 'true') {
     res.status(403).json({
       success: false,
-      error: 'Benchmark seeding and execution is disabled in production environment.'
+      error: 'Benchmark seeding and execution is disabled in production environment unless ALLOW_BENCHMARK=true is configured.'
     });
     return;
   }

@@ -105,6 +105,28 @@ docker compose up --build -d
 - API Health Status: `http://localhost:5000/api/health`
 - Benchmark API Endpoint: `http://localhost:5000/api/benchmark/run`
 
+### Option C: Production & Cloud Deployment Configuration
+
+When deploying ZenLyft to production environments (such as Vercel, Render, Railway, or AWS/Docker):
+
+#### Required Backend Environment Variables
+| Variable | Description | Requirement |
+| :--- | :--- | :--- |
+| `MONGODB_URI` | Full connection URI (e.g. `mongodb+srv://...` or `mongodb://...`). | **Strictly required** in production mode. Implicit fallback to local memory server is disabled in production. |
+| `JWT_SECRET` | Secret key for signing and verifying JSON Web Tokens. | **Strictly required** in production mode; minimum length of 32 characters enforced on startup. |
+| `ALLOWED_ORIGINS` | Comma-separated whitelist of allowed frontend origins (e.g. `https://nit-intern-factory-os.vercel.app,https://your-domain.com`). | Whitelists custom domains. Same-origin requests (without Origin header) and localhost origins are always allowed. |
+| `ALLOW_BENCHMARK` | Flag enabling `/api/benchmark/run` and `/api/benchmark/seed` on hosted builds (`true` / `false`). | Set to `true` on evaluation hosting so evaluators can run the benchmark scenario live. |
+| `SEED_DEFAULT_PASSWORD` | Default password for seeded staff accounts (defaults to `ZenLyft@123`). | Optional. |
+| `FACTORY_NAME` | Legal registered business name for tax invoices and reports. | Defaults to `ZenLyft Foods Pvt Ltd`. |
+| `DEFAULT_TENANT_ID` | Multi-tenancy partition key. | Defaults to `DEFAULT_TENANT`. |
+| `AUTO_SEED` | Automatic database seed flag (`true` / `false`). | When `true` (or when product collection is empty), automatically seeds clean idempotent benchmark master data on startup. |
+
+#### Client Build Environment Variables
+| Variable | Description |
+| :--- | :--- |
+| `VITE_SHOW_EVAL_TOOLS` | When `true`, displays the quick-login evaluation credentials drawer and evaluation tools menu. |
+| `VITE_API_BASE` | Base URL for backend API calls (defaults to `/api` for same-origin proxy). |
+
 ### How to Run the Benchmark
 
 The NIT Section 5 benchmark can be executed through both the graphical user interface and the command-line interface:
