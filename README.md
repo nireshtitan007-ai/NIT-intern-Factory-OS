@@ -4,7 +4,8 @@
 
 [![CI](https://github.com/nireshtitan007-ai/NIT-intern-Factory-OS/actions/workflows/ci.yml/badge.svg)](https://github.com/nireshtitan007-ai/NIT-intern-Factory-OS/actions/workflows/ci.yml)
 
-> **Demo video:** <add link>
+> **Demo video:** <add link>  
+> **Live demo:** <add link>
 
 ---
 
@@ -82,7 +83,7 @@ cd "NIT-intern-Factory-OS"
 # 2. Server setup (Node 18+ required)
 cd server
 npm install
-npm test            # Runs all 16 comprehensive test suites (143 tests)
+npm test            # Runs all 16 comprehensive test suites (148 tests)
 npm run benchmark   # Executes the Section 5 NIT Trichy Benchmark Scenario
 
 # 3. Start Backend API Server
@@ -279,3 +280,21 @@ The frontend is built with **React 18 + Vite + Tailwind CSS + Dexie.js (IndexedD
 - **Table Pagination & Empty States:** [`TablePagination.tsx`](client/src/components/TablePagination.tsx) and [`TableEmptyState.tsx`](client/src/components/TableEmptyState.tsx) provide consistent table navigation and helpful empty placeholders across Admin, Inventory, and Auditor desks.
 - **Indian Monetary Formatting (`formatters.ts`):** Centralized helper functions `formatCurrencyRupees` and `formatCurrencyPaise` formatting numbers to standard Indian currency (`₹7,875.00`) and preventing floating-point rounding artifacts.
 - **Persistent Enterprise Footer (`App.tsx`):** Subtle watermark across all pages displaying `ZenLyft Manufacturing OS v1.0.0 • Enterprise Edition` and cluster metadata.
+
+---
+
+## 11. Security Notes & Invariants
+
+1. **Strict Production Environment Isolation:**
+   - In production mode (`NODE_ENV=production`), the backend process refuses to start without explicit `MONGODB_URI` and `JWT_SECRET` environment variables. Implicit cloud database fallbacks and default cryptographic secrets are strictly eliminated.
+   - In production mode, `JWT_SECRET` must be at least 32 characters long.
+   - Database credentials and secrets are never committed to the git repository or exposed through client builds.
+2. **Hardened CORS Policy:**
+   - The API server permits cross-origin requests only from the explicitly configured `ALLOWED_ORIGINS` whitelist, localhost development ports, and native mobile clients / service workers without an Origin header. Blanket wildcard domain matching is blocked.
+3. **Append-Only Immutable Stock Ledger & Audit Trail:**
+   - Database mutations on `StockMovement` and `AuditLog` collections enforce strict pre-hooks blocking `updateOne`, `updateMany`, `deleteOne`, and `deleteMany`.
+   - The ledger cannot be altered retrospectively, preserving financial and audit chain integrity for statutory auditors.
+4. **Least-Privilege Role-Based Access Control (RBAC):**
+   - Endpoints are shielded behind typed JWT middleware (`AuthenticatedRequest`).
+   - Sensitive endpoints (e.g. `GET /api/settings` bank details, customer master mutation, user creation) are strictly restricted to admin, owner, and accountant roles.
+   - Auditor access is globally read-only across all modules.
