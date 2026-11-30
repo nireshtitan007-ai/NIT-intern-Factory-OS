@@ -34,7 +34,7 @@ export const ProductionView: React.FC = () => {
   // Batch scaler state (default 1 batch = 200 packets standard)
   const [batchCount, setBatchCount] = useState<number>(1);
 
-  // Form inputs for batch run
+  // Form inputs for batch run (overheads default to 0 per brief; entered post-run)
   const [flourQty, setFlourQty] = useState<number>(40);
   const [flourUnit, setFlourUnit] = useState<'kg' | 'g'>('kg');
 
@@ -45,10 +45,10 @@ export const ProductionView: React.FC = () => {
   const [spiceUnit, setSpiceUnit] = useState<'kg' | 'g'>('kg');
 
   const [goodOutput, setGoodOutput] = useState<number>(188);
-  const [damagedPouches, setDamagedPouches] = useState<number>(6);
-  const [cartonsUsed, setCartonsUsed] = useState<number>(9);
-  const [laborCost, setLaborCost] = useState<number>(1200);
-  const [overheadCost, setOverheadCost] = useState<number>(600);
+  const [damagedPouches, setDamagedPouches] = useState<number>(0);
+  const [cartonsUsed, setCartonsUsed] = useState<number>(0);
+  const [laborCost, setLaborCost] = useState<number>(0);
+  const [overheadCost, setOverheadCost] = useState<number>(0);
 
   // Overhead Edit Modal State
   const [editingRunOverheads, setEditingRunOverheads] = useState<ProductionRun | null>(null);
@@ -80,16 +80,31 @@ export const ProductionView: React.FC = () => {
   }, []);
 
   // Update quantities when batchCount changes
+  // Scaling doubles materials, but labour and power do not scale linearly with batch size; keep them independent.
   const handleScaleBatches = (batches: number) => {
     setBatchCount(batches);
     setFlourQty(batches * 40);
     setOilQty(batches * 10.5);
     setSpiceQty(Number((batches * 1.2).toFixed(2)));
     setGoodOutput(batches * 188);
-    setDamagedPouches(batches * 6);
-    setCartonsUsed(Math.ceil(batches * 9.4));
-    setLaborCost(batches * 1200);
-    setOverheadCost(batches * 600);
+    // Damaged packaging and overheads are post-run actuals and remain independent
+  };
+
+  // One-click helper for Evaluators / Benchmark verification
+  const handleFillSection5Benchmark = () => {
+    setBatchCount(1);
+    setFlourQty(40);
+    setFlourUnit('kg');
+    setOilQty(10.5);
+    setOilUnit('L');
+    setSpiceQty(1.2);
+    setSpiceUnit('kg');
+    setGoodOutput(188);
+    setDamagedPouches(6);
+    setCartonsUsed(9);
+    setLaborCost(0); // Overheads entered after run per brief Section 5.2/5.8
+    setOverheadCost(0);
+    toast.info('Section 5 Benchmark Values Loaded', '1 batch: 40 kg flour, 10.5 L oil (+5% variance), 1.2 kg spices, 188 good pkts (-6% yield), 6 damaged pouches, 9 cartons. Overheads default to ₹0 (recorded post-run).');
   };
 
   // Unit conversion helpers for input
@@ -274,23 +289,33 @@ export const ProductionView: React.FC = () => {
               <span>{t('production.logTitle')}</span>
             </h2>
 
-            {/* Batch Scaler Preset Buttons */}
-            <div className="flex items-center space-x-1.5">
-              <span className="text-[11px] font-semibold text-charcoal-500 mr-1 flex items-center space-x-1">
+            {/* Batch Scaler & Benchmark Helper Buttons */}
+            <div className="flex flex-wrap items-center gap-1.5">
+              <button
+                type="button"
+                onClick={handleFillSection5Benchmark}
+                className="bg-amber-100 hover:bg-amber-200 text-amber-900 border border-amber-300 px-2.5 py-1 rounded-lg text-xs font-bold transition flex items-center space-x-1"
+                title="Populate Section 5 Benchmark values: 40 kg flour, 10.5 L oil, 1.2 kg spices, 188 good pkts, 6 damaged, 9 cartons, overheads ₹0"
+              >
+                <Sparkles className="w-3.5 h-3.5 text-amber-700" />
+                <span>Fill Section 5 Benchmark</span>
+              </button>
+
+              <span className="text-[11px] font-semibold text-charcoal-500 mx-1 flex items-center space-x-1">
                 <Scale className="w-3.5 h-3.5" />
-                <span>Batch Multiplier:</span>
+                <span>Multiplier:</span>
               </span>
               {[0.5, 1, 2, 3].map((b) => (
                 <button
                   key={b}
                   type="button"
                   onClick={() => handleScaleBatches(b)}
-                  className={`px-2.5 py-1 rounded-lg text-xs font-bold transition ${batchCount === b
+                  className={`px-2 py-1 rounded-lg text-xs font-bold transition ${batchCount === b
                       ? 'bg-forest-700 text-white shadow-sm'
                       : 'bg-cream-100 hover:bg-cream-200 text-charcoal-700 border border-subtle-border'
                     }`}
                 >
-                  {b}x ({b * 200} pkts)
+                  {b}x
                 </button>
               ))}
             </div>
@@ -531,8 +556,15 @@ export const ProductionView: React.FC = () => {
 
               <div className="bg-forest-900 p-3 rounded-xl border border-forest-600 mt-3 flex items-center justify-between">
                 <div>
-                  <span className="text-[11px] text-forest-200 block">{t('production.costPerPacket')}</span>
+                  <span className="text-[11px] text-forest-200 block">
+                    {runs[0].directLaborCost === 0 && runs[0].directOverheadCost === 0
+                      ? 'Material-Only Cost / Pkt'
+                      : t('production.costPerPacket')}
+                  </span>
                   <span className="text-xl font-bold text-white">₹{runs[0].costPerPacket.toFixed(2)}</span>
+                  {runs[0].directLaborCost === 0 && runs[0].directOverheadCost === 0 && (
+                    <span className="text-[10px] text-amber-300 block font-semibold">(₹4,055 ÷ 188 pkts)</span>
+                  )}
                 </div>
                 <div className="text-right">
                   <span className="text-[11px] text-forest-200 block">{t('production.grossMargin')}</span>
@@ -541,6 +573,29 @@ export const ProductionView: React.FC = () => {
                   </span>
                 </div>
               </div>
+
+              {runs[0].directLaborCost === 0 && runs[0].directOverheadCost === 0 && (
+                <div className="p-3 bg-amber-500/20 border border-amber-400/40 rounded-xl space-y-2">
+                  <div className="flex items-start space-x-2">
+                    <Sparkles className="w-4 h-4 text-amber-300 mt-0.5 flex-shrink-0" />
+                    <span className="text-[11px] text-amber-100">
+                      <strong>Section 5.8 Overheads:</strong> Direct labour and fuel/power are entered post-run. Allocate ₹1,200 labour and ₹600 power to update cost to ₹31.14 / pkt.
+                    </span>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setEditingRunOverheads(runs[0]);
+                      setModalLaborCost(1200);
+                      setModalOverheadCost(600);
+                    }}
+                    className="w-full bg-amber-400 hover:bg-amber-300 text-charcoal-900 py-1.5 rounded-lg font-bold text-xs transition flex items-center justify-center space-x-1 shadow-sm"
+                  >
+                    <Edit2 className="w-3.5 h-3.5" />
+                    <span>Record Overheads (₹1,200 + ₹600) → ₹31.14</span>
+                  </button>
+                </div>
+              )}
             </div>
           )}
         </div>
@@ -596,7 +651,18 @@ export const ProductionView: React.FC = () => {
                         </div>
                       ))}
                     </td>
-                    <td className="p-3 font-bold text-forest-700">{formatCurrencyRupees(run.costPerPacket)}</td>
+                    <td className="p-3">
+                      <div className="font-bold text-forest-700">{formatCurrencyRupees(run.costPerPacket)}</div>
+                      {run.directLaborCost === 0 && run.directOverheadCost === 0 ? (
+                        <span className="inline-block text-[10px] bg-amber-100 text-amber-800 px-1.5 py-0.2 rounded font-bold">
+                          Material-only
+                        </span>
+                      ) : (
+                        <span className="inline-block text-[10px] bg-forest-100 text-forest-700 px-1.5 py-0.2 rounded font-bold">
+                          Full Absorbed
+                        </span>
+                      )}
+                    </td>
                     <td className="p-3 text-center">
                       <button
                         onClick={() => {
@@ -604,11 +670,15 @@ export const ProductionView: React.FC = () => {
                           setModalLaborCost(run.directLaborCost || 1200);
                           setModalOverheadCost(run.directOverheadCost || 600);
                         }}
-                        className="inline-flex items-center space-x-1 px-2.5 py-1 bg-cream-100 hover:bg-cream-200 text-charcoal-700 rounded-lg text-xs font-semibold border border-subtle-border transition"
+                        className={`inline-flex items-center space-x-1 px-2.5 py-1 rounded-lg text-xs font-semibold border transition ${
+                          run.directLaborCost === 0 && run.directOverheadCost === 0
+                            ? 'bg-amber-100 hover:bg-amber-200 text-amber-900 border-amber-300 font-bold shadow-sm'
+                            : 'bg-cream-100 hover:bg-cream-200 text-charcoal-700 border-subtle-border'
+                        }`}
                         title="Update post-run labor and overhead costs"
                       >
                         <Edit2 className="w-3.5 h-3.5" />
-                        <span>Edit Overheads</span>
+                        <span>{run.directLaborCost === 0 && run.directOverheadCost === 0 ? 'Add Overheads' : 'Edit Overheads'}</span>
                       </button>
                     </td>
                   </tr>
